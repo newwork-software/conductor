@@ -28,14 +28,12 @@ function getAccessToken(): string | null {
   // Fallback to stub (OSS - always returns null)
   return getAccessTokenStub();
 }
-import { WorkflowDef } from "types/WorkflowDef";
+import { WorkflowDef, WorkflowDefMetadata } from "types/WorkflowDef";
 import { AuthHeaders, IObject } from "types/common";
 import {
-  getUniqueWorkflows,
-  getUniqueWorkflowsWithVersions,
-} from "utils/workflow";
-import {
   TASK_EXECUTIONS_SEARCH_URL,
+  WORKFLOW_METADATA_NAMES_AND_VERSIONS_URL,
+  WORKFLOW_METADATA_NAMES_URL,
   WORKFLOW_METADATA_SHORT_URL,
 } from "./constants/api";
 import { HttpStatusCode } from "./constants/httpStatusCode";
@@ -90,6 +88,13 @@ export interface TaskQueueInfo {
 export interface QueueInfo {
   name: string;
   size: number;
+}
+
+interface WorkflowDefSummary {
+  name: string;
+  version: number;
+  createTime?: number;
+  updateTime?: number;
 }
 
 // Keep MutateParams flexible to allow any additional properties
@@ -462,34 +467,29 @@ export function useUsersListing(includeApps = false) {
 }
 
 export function useWorkflowDefs(
-  optionsOverride: Partial<UseQueryOptions<WorkflowDef[], FetchError>> = {},
+  optionsOverride: Partial<
+    UseQueryOptions<WorkflowDefMetadata[], FetchError>
+  > = {},
   classifier?: "workflow" | "agent",
-): UseQueryResult<WorkflowDef[], FetchError> {
+): UseQueryResult<WorkflowDefMetadata[], FetchError> {
   const path = classifier
-    ? `${WORKFLOW_METADATA_SHORT_URL}&classifier=${classifier}`
+    ? `${WORKFLOW_METADATA_SHORT_URL}?classifier=${classifier}`
     : WORKFLOW_METADATA_SHORT_URL;
-  return useFetch<WorkflowDef[]>(path, {
+  return useFetch<WorkflowDefMetadata[]>(path, {
     staleTime: DEFAULT_STALE_TIME,
     ...optionsOverride,
   });
 }
 
 export function useWorkflowNames(
-  optionsOverride: Partial<UseQueryOptions<WorkflowDef[], FetchError>> = {},
+  optionsOverride: Partial<UseQueryOptions<string[], FetchError>> = {},
 ): string[] {
-  const { data } = useWorkflowDefs(optionsOverride);
+  const { data } = useFetch<string[]>(WORKFLOW_METADATA_NAMES_URL, {
+    staleTime: STALE_TIME_WORKFLOW_DEFS,
+    ...optionsOverride,
+  });
 
-  // Filter latest versions only
-  const workflows = useMemo(() => {
-    if (data) {
-      return getUniqueWorkflows(data);
-    }
-  }, [data]);
-
-  return useMemo(
-    () => (workflows ? workflows.map((def) => def.name) : []),
-    [workflows],
-  );
+  return useMemo(() => (data ? data : []), [data]);
 }
 
 /** Registered AgentSpan definitions, used anywhere an agent—not a workflow—is selectable. */
@@ -538,62 +538,84 @@ export const usePrefetchWorkflows = (): void => {
 // By convention they should be monotonic (ever increasing) wrt time.
 // @Deprecated use useWorkflowNamesAndVersionsQuery instead
 export function useWorkflowNamesAndVersions(): Map<string, number[]> {
-  const { url } = useSharedQueryContext();
-  const { data } = useFetch<WorkflowDef[]>(url, {
-    staleTime: STALE_TIME_WORKFLOW_DEFS,
-  });
+  const { data } = useFetch<Record<string, WorkflowDefSummary[]>>(
+    WORKFLOW_METADATA_NAMES_AND_VERSIONS_URL,
+    {
+      staleTime: STALE_TIME_WORKFLOW_DEFS,
+    },
+  );
 
-  return useMemo(() => getUniqueWorkflowsWithVersions(data), [data]);
+  return useMemo(() => {
+    const result = new Map<string, number[]>();
+    if (data) {
+      for (const [name, summaries] of Object.entries(data)) {
+        result.set(
+          name,
+          _sortBy(summaries.map((summary) => summary.version)),
+        );
+      }
+    }
+    return result;
+  }, [data]);
+}
+
+function useWorkflowNamesAndVersionsData() {
+  return useFetch<Record<string, WorkflowDefSummary[]>>(
+    WORKFLOW_METADATA_NAMES_AND_VERSIONS_URL,
+    {
+      staleTime: STALE_TIME_WORKFLOW_DEFS,
+    },
+  );
+}
+
+function buildWorkflowLookupFromSummaries(
+  data?: Record<string, WorkflowDefSummary[]>,
+) {
+  const retval = new Map();
+  const lookups = new Map();
+  const values = new Map();
+
+  if (data) {
+    for (const [name, summaries] of Object.entries(data)) {
+      const versions = _sortBy(summaries.map((summary) => summary.version.toString()), (val) =>
+        Number(val),
+      );
+      lookups.set(name, versions);
+      const versionValues = new Map();
+      for (const summary of summaries) {
+        versionValues.set(summary.version.toString(), summary);
+      }
+      values.set(name, versionValues);
+    }
+  }
+
+  retval.set("lookups", lookups);
+  retval.set("values", values);
+
+  return retval;
 }
 
 export function useWorkflowDefsByVersions({
-  queryParams = {},
+  queryParams: _queryParams = {},
 }: { queryParams?: IObject | string } = {}) {
-  const queryString =
-    typeof queryParams === "object" && !Array.isArray(queryParams)
-      ? qs.stringify(queryParams, { addQueryPrefix: true })
-      : queryParams;
+  const { data } = useWorkflowNamesAndVersionsData();
 
-  const { data } = useFetch(`/metadata/workflow${queryString}`, {
-    staleTime: STALE_TIME_WORKFLOW_DEFS,
-  });
+  return useMemo(() => buildWorkflowLookupFromSummaries(data), [data]);
+}
 
-  return useMemo(() => {
-    const retval = new Map();
-    const lookups = new Map();
-    const values = new Map();
-    if (data) {
-      for (const def of data) {
-        let lArr: any[];
-        let vMap: Map<string, any>;
-        if (!lookups.has(def.name)) {
-          lArr = [];
-          vMap = new Map();
-          lookups.set(def.name, lArr);
-          values.set(def.name, vMap);
-        } else {
-          lArr = lookups.get(def.name);
-          vMap = values.get(def.name);
-        }
-        lArr.push(def.version.toString()); // Someone will eventually come back to this.
-        vMap.set(def.version.toString(), def);
-      }
-
-      // Sort arrays in place
-      lookups.forEach((val, key) => {
-        // Sort versions
-        lookups.set(
-          key,
-          _sortBy(val, (val) => Number(val)),
-        );
-      });
-    }
-
-    retval.set("lookups", lookups);
-    retval.set("values", values);
-
-    return retval;
-  }, [data]);
+export function useWorkflowDefByVersion(
+  workflowName?: string,
+  workflowVersion?: string | number,
+) {
+  return useFetch<WorkflowDef>(
+    workflowName && workflowVersion
+      ? `/metadata/workflow/${encodeURIComponent(workflowName)}?version=${workflowVersion}`
+      : null,
+    {
+      staleTime: STALE_TIME_WORKFLOW_DEFS,
+      enabled: !!workflowName && !!workflowVersion,
+    },
+  );
 }
 
 export function useTaskNames(access?: string) {
@@ -699,23 +721,13 @@ export function useUserPermissions(id: string) {
   };
 }
 
-//TODO consider adding an API operation to get the Workflow definition names from the backend
-export function useWorkflowDefNames(access?: string) {
-  const queryParams = access ? `?access=${access}` : "";
-  const { data, ...rest } = useFetch<WorkflowDef[]>(
-    `/metadata/workflow${queryParams}&short=true`,
-    {
-      staleTime: STALE_TIME_WORKFLOW_DEFS,
-    },
-  );
-
-  const extractNames = (defs: WorkflowDef[]): string[] => {
-    const names = defs.map((def) => def.name);
-    return [...new Set(names)].sort();
-  };
+export function useWorkflowDefNames(_access?: string) {
+  const { data, ...rest } = useFetch<string[]>(WORKFLOW_METADATA_NAMES_URL, {
+    staleTime: STALE_TIME_WORKFLOW_DEFS,
+  });
 
   return {
-    data: data ? extractNames(data) : [],
+    data: data ? data : [],
     ...rest,
   };
 }

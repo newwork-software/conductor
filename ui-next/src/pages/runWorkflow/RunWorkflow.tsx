@@ -19,6 +19,7 @@ import { Helmet } from "react-helmet";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryState } from "react-router-use-location-state";
 import { editor } from "shared/editor";
+import { fetchWithContext, useFetchContext } from "plugins/fetch";
 import SectionContainer from "components/ui/layout/SectionContainer";
 import SectionHeader from "components/layout/SectionHeader";
 import { useAuth } from "components/features/auth";
@@ -189,6 +190,7 @@ export function RunWorkflow() {
   );
 
   const { isTrialExpired } = useAuth();
+  const fetchContext = useFetchContext();
 
   const workflowDefByVersions = useWorkflowDefsByVersions();
   const workflowNames = useMemo(
@@ -290,7 +292,25 @@ export function RunWorkflow() {
     return JSON.stringify({}, null, 2);
   };
 
-  const setWorkflowTypeState = function (workflowType: string) {
+  const getWorkflowInputDetails = async (
+    workflowType: string | null,
+    workflowVersion: string | null,
+  ): Promise<InputParameterType> => {
+    if (!workflowType || !workflowVersion) {
+      return { inputParameters: [] };
+    }
+    const def = await fetchWithContext(
+      `/metadata/workflow/${encodeURIComponent(
+        workflowType,
+      )}?version=${workflowVersion}`,
+      fetchContext,
+    );
+    return {
+      inputParameters: def?.inputParameters || [],
+    };
+  };
+
+  const setWorkflowTypeState = async function (workflowType: string) {
     let workflowVersionsVal = [];
 
     if (workflowType !== null) {
@@ -307,15 +327,7 @@ export function RunWorkflow() {
 
     if (workflowVersionsVal.length > 0) {
       const latestVersion = workflowVersionsVal.slice(-1).pop();
-      let def: InputParameterType = {
-        inputParameters: [],
-      };
-      if (latestVersion !== null) {
-        def = workflowDefByVersions
-          .get("values")
-          .get(workflowType)
-          .get(latestVersion);
-      }
+      const def = await getWorkflowInputDetails(workflowType, latestVersion ?? null);
 
       const templateFromInputParams =
         def["inputParameters"].length > 0
@@ -341,16 +353,11 @@ export function RunWorkflow() {
     setWorkflowInputTemplatesState(versionObj.workflowInputTemplate);
   };
 
-  const setWorkflowVersionState = function (workflowVersion: string) {
-    let def: InputParameterType = {
-      inputParameters: [],
-    };
-    if (workflowVersion !== null) {
-      def = workflowDefByVersions
-        .get("values")
-        .get(runWorkflowState.workflowType)
-        .get(workflowVersion);
-    }
+  const setWorkflowVersionState = async function (workflowVersion: string) {
+    const def = await getWorkflowInputDetails(
+      runWorkflowState.workflowType,
+      workflowVersion,
+    );
     const templateFromInputParams = getTemplateFromInputParams(
       def["inputParameters"],
     );

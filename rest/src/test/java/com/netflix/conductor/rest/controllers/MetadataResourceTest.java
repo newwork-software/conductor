@@ -24,6 +24,7 @@ import org.junit.Test;
 
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.core.exception.ConflictException;
 import com.netflix.conductor.service.MetadataService;
@@ -160,6 +161,21 @@ public class MetadataResourceTest {
 
         when(mockMetadataService.getWorkflowDefsLatestVersions()).thenReturn(listOfWorkflowDef);
         assertEquals(listOfWorkflowDef, metadataResource.getAllWorkflowsWithLatestVersions());
+    }
+
+    @Test
+    public void testGetLatestWorkflowMetadata() {
+        WorkflowDefMetadata workflowDef = new WorkflowDefMetadata();
+        workflowDef.setName("test");
+        workflowDef.setVersion(1);
+        workflowDef.setDescription("test");
+
+        List<WorkflowDefMetadata> listOfWorkflowDef = new ArrayList<>();
+        listOfWorkflowDef.add(workflowDef);
+
+        when(mockMetadataService.getWorkflowDefMetadataLatestVersions())
+                .thenReturn(listOfWorkflowDef);
+        assertEquals(listOfWorkflowDef, metadataResource.getLatestWorkflowMetadata());
     }
 
     @Test

@@ -44,7 +44,7 @@ test.describe("Page load smoke tests", () => {
 
   test("Workflow Definitions — /workflowDefs loads", async ({ page }) => {
     await mockCommonApis(page);
-    await page.route("**/api/metadata/workflow", (route) =>
+    await page.route("**/api/metadata/workflow/latest-summaries", (route) =>
       route.fulfill({ path: f("metadataWorkflow.json") })
     );
     await page.goto("/workflowDefs");

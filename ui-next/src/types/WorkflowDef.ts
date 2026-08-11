@@ -27,6 +27,12 @@ export interface WorkflowMetadataI {
   outputSchema?: Record<string, unknown>;
   enforceSchema?: boolean;
 }
+export type WorkflowDefMetadata = WorkflowMetadataI & {
+  schemaVersion: number;
+  tags?: TagDto[];
+  taskCount?: number;
+  taskTypes?: string[];
+};
 export type WorkflowDef = {
   failureWorkflow: string;
   schemaVersion: number;

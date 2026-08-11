@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.PriorityQueue;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
@@ -32,6 +34,7 @@ import com.netflix.conductor.cassandra.config.CassandraProperties;
 import com.netflix.conductor.cassandra.util.Statements;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.core.exception.ConflictException;
 import com.netflix.conductor.core.exception.TransientException;
 import com.netflix.conductor.dao.MetadataDAO;
@@ -334,6 +337,77 @@ public class CassandraMetadataDAO extends CassandraBaseDAO implements MetadataDA
         } catch (DriverException e) {
             Monitors.error(CLASS_NAME, "getAllWorkflowDefsLatestVersions");
             String errorMsg = "Error retrieving all workflow defs latest versions";
+            LOGGER.error(errorMsg, e);
+            throw new TransientException(errorMsg, e);
+        }
+    }
+
+    @Override
+    public List<String> getWorkflowNames() {
+        try {
+            ResultSet resultSet =
+                    session.execute(selectAllWorkflowDefsStatement.bind(WORKFLOW_DEF_INDEX_KEY));
+            return resultSet.all().stream()
+                    .map(row -> row.getString(WORKFLOW_DEF_NAME_VERSION_KEY))
+                    .map(this::getWorkflowNameAndVersion)
+                    .map(ImmutablePair::getLeft)
+                    .distinct()
+                    .sorted()
+                    .collect(Collectors.toList());
+        } catch (DriverException e) {
+            Monitors.error(CLASS_NAME, "getWorkflowNames");
+            String errorMsg = "Error retrieving workflow names";
+            LOGGER.error(errorMsg, e);
+            throw new TransientException(errorMsg, e);
+        }
+    }
+
+    @Override
+    public List<WorkflowDefSummary> getWorkflowVersions(String name) {
+        try {
+            ResultSet resultSet =
+                    session.execute(selectAllWorkflowDefsStatement.bind(WORKFLOW_DEF_INDEX_KEY));
+            return resultSet.all().stream()
+                    .map(row -> row.getString(WORKFLOW_DEF_NAME_VERSION_KEY))
+                    .map(this::getWorkflowNameAndVersion)
+                    .filter(nameVersion -> nameVersion.getLeft().equals(name))
+                    .map(
+                            nameVersion -> {
+                                WorkflowDefSummary summary = new WorkflowDefSummary();
+                                summary.setName(name);
+                                summary.setVersion(nameVersion.getRight());
+                                return summary;
+                            })
+                    .sorted()
+                    .collect(Collectors.toList());
+        } catch (DriverException e) {
+            Monitors.error(CLASS_NAME, "getWorkflowVersions");
+            String errorMsg = String.format("Error retrieving workflow versions for %s", name);
+            LOGGER.error(errorMsg, e);
+            throw new TransientException(errorMsg, e);
+        }
+    }
+
+    @Override
+    public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        try {
+            ResultSet resultSet =
+                    session.execute(selectAllWorkflowDefsStatement.bind(WORKFLOW_DEF_INDEX_KEY));
+            Map<String, TreeSet<WorkflowDefSummary>> summaries = new TreeMap<>();
+            for (Row row : resultSet.all()) {
+                var nameVersion =
+                        getWorkflowNameAndVersion(row.getString(WORKFLOW_DEF_NAME_VERSION_KEY));
+                WorkflowDefSummary summary = new WorkflowDefSummary();
+                summary.setName(nameVersion.getLeft());
+                summary.setVersion(nameVersion.getRight());
+                summaries
+                        .computeIfAbsent(nameVersion.getLeft(), ignored -> new TreeSet<>())
+                        .add(summary);
+            }
+            return summaries;
+        } catch (DriverException e) {
+            Monitors.error(CLASS_NAME, "getWorkflowNamesAndVersions");
+            String errorMsg = "Error retrieving workflow names and versions";
             LOGGER.error(errorMsg, e);
             throw new TransientException(errorMsg, e);
         }

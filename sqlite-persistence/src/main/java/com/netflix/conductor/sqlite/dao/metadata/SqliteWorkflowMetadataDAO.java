@@ -13,7 +13,9 @@
 package com.netflix.conductor.sqlite.dao.metadata;
 
 import java.sql.Connection;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.sql.DataSource;
@@ -21,6 +23,8 @@ import javax.sql.DataSource;
 import org.springframework.retry.support.RetryTemplate;
 
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.core.exception.ConflictException;
 import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.sqlite.dao.SqliteBaseDAO;
@@ -117,10 +121,21 @@ public class SqliteWorkflowMetadataDAO extends SqliteBaseDAO {
                 q -> q.executeAndFetch(WorkflowDef.class));
     }
 
+    public List<WorkflowDefMetadata> getWorkflowDefMetadataLatestVersions() {
+        final String QUERY =
+                "SELECT json_data FROM meta_workflow_def wd WHERE wd.version = (SELECT MAX(version) FROM meta_workflow_def wd2 WHERE wd2.name = wd.name)";
+        return queryWithTransaction(QUERY, q -> q.executeAndFetch(WorkflowDefMetadata.class));
+    }
+
     public List<String> findAll() {
         final String FIND_ALL_WORKFLOW_DEF_QUERY = "SELECT DISTINCT name FROM meta_workflow_def";
         return queryWithTransaction(
                 FIND_ALL_WORKFLOW_DEF_QUERY, q -> q.executeAndFetch(String.class));
+    }
+
+    public List<String> getWorkflowNames() {
+        final String QUERY = "SELECT DISTINCT name FROM meta_workflow_def ORDER BY name";
+        return queryWithTransaction(QUERY, q -> q.executeAndFetch(String.class));
     }
 
     public List<WorkflowDef> getAllLatest() {
@@ -138,6 +153,74 @@ public class SqliteWorkflowMetadataDAO extends SqliteBaseDAO {
         return queryWithTransaction(
                 GET_ALL_VERSIONS_WORKFLOW_DEF_QUERY,
                 q -> q.addParameter(name).executeAndFetch(WorkflowDef.class));
+    }
+
+    public List<WorkflowDefSummary> getWorkflowVersions(String name) {
+        final String QUERY =
+                "SELECT version, created_on, modified_on FROM meta_workflow_def "
+                        + "WHERE name = ? ORDER BY version";
+
+        return queryWithTransaction(
+                QUERY,
+                q ->
+                        q.addParameter(name)
+                                .executeAndFetch(
+                                        rs -> {
+                                            List<WorkflowDefSummary> summaries = new ArrayList<>();
+                                            while (rs.next()) {
+                                                WorkflowDefSummary summary =
+                                                        new WorkflowDefSummary();
+                                                summary.setName(name);
+                                                summary.setVersion(rs.getInt("version"));
+                                                java.sql.Timestamp createdOn =
+                                                        rs.getTimestamp("created_on");
+                                                if (createdOn != null) {
+                                                    summary.setCreateTime(createdOn.getTime());
+                                                }
+                                                java.sql.Timestamp modifiedOn =
+                                                        rs.getTimestamp("modified_on");
+                                                if (modifiedOn != null) {
+                                                    summary.setUpdateTime(modifiedOn.getTime());
+                                                }
+                                                summaries.add(summary);
+                                            }
+                                            return summaries;
+                                        }));
+    }
+
+    public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        final String QUERY =
+                "SELECT name, version, created_on, modified_on FROM meta_workflow_def ORDER BY name, version";
+
+        return queryWithTransaction(
+                QUERY,
+                q ->
+                        q.executeAndFetch(
+                                rs -> {
+                                    Map<String, java.util.TreeSet<WorkflowDefSummary>> summaries =
+                                            new java.util.TreeMap<>();
+                                    while (rs.next()) {
+                                        String name = rs.getString("name");
+                                        WorkflowDefSummary summary = new WorkflowDefSummary();
+                                        summary.setName(name);
+                                        summary.setVersion(rs.getInt("version"));
+                                        java.sql.Timestamp createdOn =
+                                                rs.getTimestamp("created_on");
+                                        if (createdOn != null) {
+                                            summary.setCreateTime(createdOn.getTime());
+                                        }
+                                        java.sql.Timestamp modifiedOn =
+                                                rs.getTimestamp("modified_on");
+                                        if (modifiedOn != null) {
+                                            summary.setUpdateTime(modifiedOn.getTime());
+                                        }
+                                        summaries
+                                                .computeIfAbsent(
+                                                        name, ignored -> new java.util.TreeSet<>())
+                                                .add(summary);
+                                    }
+                                    return summaries;
+                                }));
     }
 
     private Boolean workflowExists(Connection connection, WorkflowDef def) {

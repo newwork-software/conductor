@@ -31,26 +31,22 @@ const columns = [
   { name: "timeoutSeconds", grow: 0.5 },
   {
     id: "task_types",
-    name: "tasks",
+    name: "taskTypes",
     label: "Task Types",
     searchable: "calculated",
     sortable: false,
     renderer: (val) => {
-      const taskTypeSet = new Set();
-      for (let task of val) {
-        taskTypeSet.add(task.type);
-      }
-      return Array.from(taskTypeSet).join(", ");
+      return _.isArray(val) ? val.join(", ") : "";
     },
   },
   {
     id: "task_count",
-    name: "tasks",
+    name: "taskCount",
     label: "Tasks",
     searchable: "calculated",
     sortable: false,
     grow: 0.5,
-    renderer: (val) => (_.isArray(val) ? val.length : 0),
+    renderer: (val) => val || 0,
   },
   {
     id: "executions_link",
@@ -84,23 +80,8 @@ export default function WorkflowDefinitions() {
   };
 
   const workflows = useMemo(() => {
-    // Extract latest versions only
     if (data) {
-      const unique = new Map();
-      const types = new Set();
-      for (let workflowDef of data) {
-        if (!unique.has(workflowDef.name)) {
-          unique.set(workflowDef.name, workflowDef);
-        } else if (unique.get(workflowDef.name).version < workflowDef.version) {
-          unique.set(workflowDef.name, workflowDef);
-        }
-
-        for (let task of workflowDef.tasks) {
-          types.add(task.type);
-        }
-      }
-
-      return Array.from(unique.values());
+      return data;
     }
   }, [data]);
 

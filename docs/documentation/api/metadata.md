@@ -18,6 +18,7 @@ The Metadata API manages workflow and task definitions — the blueprints that C
 | `/metadata/workflow/validate` | `POST` | Validate a workflow definition without saving |
 | `/metadata/workflow/names-and-versions` | `GET` | Get all workflow names and versions (no definition bodies) |
 | `/metadata/workflow/latest-versions` | `GET` | Get only the latest version of each workflow definition |
+| `/metadata/workflow/latest-summaries` | `GET` | Get lightweight metadata for the latest version of each workflow definition |
 
 ### Get All Workflow Definitions
 
@@ -26,6 +27,8 @@ GET /api/metadata/workflow
 ```
 
 Returns a list of all registered workflow definitions.
+
+This endpoint returns full workflow definition bodies for every version, including task graphs. Prefer the narrower metadata endpoints below for UI lists, dropdowns, and version selectors.
 
 ```shell
 curl http://localhost:8080/api/metadata/workflow
@@ -116,6 +119,34 @@ curl 'http://localhost:8080/api/metadata/workflow/my_workflow?version=1'
 ```
 
 **Response** `200 OK` — returns the full workflow definition JSON.
+
+### Get Latest Workflow Metadata Summaries
+
+```
+GET /api/metadata/workflow/latest-summaries
+```
+
+Returns lightweight metadata for the latest version of each workflow definition. The response omits the full `tasks` graph and includes derived `taskCount` and `taskTypes` fields for list views.
+
+```shell
+curl http://localhost:8080/api/metadata/workflow/latest-summaries
+```
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "name": "order_processing",
+    "version": 3,
+    "description": "Processes customer orders",
+    "inputParameters": ["orderId"],
+    "taskCount": 5,
+    "taskTypes": ["SIMPLE", "HTTP"],
+    "schemaVersion": 2
+  }
+]
+```
 
 ### Delete a Workflow Definition
 

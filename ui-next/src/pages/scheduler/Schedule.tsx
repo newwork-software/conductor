@@ -197,12 +197,12 @@ export function Schedule() {
 
   // Memoized handlers using custom hooks
   const handleWorkflowTypeChange = useCallback(
-    (workflowType: string) => {
+    async (workflowType: string) => {
       setCouldNotParseJson(false);
       if (errors && errors["startWorkflowRequest.name"]) {
         clearError("startWorkflowRequest.name");
       }
-      const result = setWorkflowType(workflowType);
+      const result = await setWorkflowType(workflowType);
       setScheduleState((prevState) => ({
         ...prevState,
         workflowVersions: result.workflowVersions,
@@ -216,8 +216,8 @@ export function Schedule() {
   );
 
   const handleWorkflowVersionChange = useCallback(
-    (workflowVersion: string | null) => {
-      const result = setWorkflowVersion(
+    async (workflowVersion: string | null) => {
+      const result = await setWorkflowVersion(
         workflowVersion,
         scheduleState.workflowType || null,
       );

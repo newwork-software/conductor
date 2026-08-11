@@ -92,9 +92,9 @@ export const refetchAllDefinitionsOfCurrentWorkflow = async ({
   authHeaders: headers,
   workflowName,
 }: SaveWorkflowMachineContext) => {
-  const url = `/metadata/workflow?name=${encodeURIComponent(workflowName)}`;
+  const url = `/metadata/workflow/${encodeURIComponent(workflowName)}/versions`;
   try {
-    const result: WorkflowDef[] = await fetchWithContext(
+    const result: Array<{ version: number }> = await fetchWithContext(
       url,
       {},
       {

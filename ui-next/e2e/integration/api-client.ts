@@ -107,7 +107,7 @@ export async function createWorkflowDef(def: WorkflowDef): Promise<void> {
 }
 
 export async function getWorkflowDefs(): Promise<WorkflowDef[]> {
-  return request<WorkflowDef[]>("GET", "/metadata/workflow");
+  return request<WorkflowDef[]>("GET", "/metadata/workflow/latest-summaries");
 }
 
 export async function getWorkflowDef(

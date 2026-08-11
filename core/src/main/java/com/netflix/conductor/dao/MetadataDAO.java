@@ -13,11 +13,15 @@
 package com.netflix.conductor.dao;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 
 /** Data access layer for the workflow metadata - task definitions and workflow definitions */
@@ -90,6 +94,15 @@ public interface MetadataDAO {
     List<WorkflowDef> getAllWorkflowDefsLatestVersions();
 
     /**
+     * @return List of lightweight metadata for the latest version of each workflow definition.
+     */
+    default List<WorkflowDefMetadata> getWorkflowDefMetadataLatestVersions() {
+        return getAllWorkflowDefsLatestVersions().stream()
+                .map(this::toWorkflowDefMetadata)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Returns distinct workflow definition names without loading full definition bodies.
      * Persistence modules should override this with an optimized query (e.g. SELECT DISTINCT name).
      *
@@ -124,5 +137,44 @@ public interface MetadataDAO {
                             return summary;
                         })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns workflow names and version summaries without definition bodies when a persistence
+     * module can support it.
+     *
+     * @return summaries grouped by workflow name
+     */
+    default Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        Map<String, TreeSet<WorkflowDefSummary>> result = new TreeMap<>();
+        for (String name : getWorkflowNames()) {
+            result.put(name, new TreeSet<>(getWorkflowVersions(name)));
+        }
+        return result;
+    }
+
+    private WorkflowDefMetadata toWorkflowDefMetadata(WorkflowDef def) {
+        WorkflowDefMetadata metadata = new WorkflowDefMetadata();
+        metadata.setName(def.getName());
+        metadata.setDescription(def.getDescription());
+        metadata.setVersion(def.getVersion());
+        metadata.setInputParameters(def.getInputParameters());
+        metadata.setOutputParameters(def.getOutputParameters());
+        metadata.setFailureWorkflow(def.getFailureWorkflow());
+        metadata.setSchemaVersion(def.getSchemaVersion());
+        metadata.setRestartable(def.isRestartable());
+        metadata.setWorkflowStatusListenerEnabled(def.isWorkflowStatusListenerEnabled());
+        metadata.setOwnerEmail(def.getOwnerEmail());
+        metadata.setTimeoutPolicy(def.getTimeoutPolicy());
+        metadata.setTimeoutSeconds(def.getTimeoutSeconds());
+        metadata.setWorkflowStatusListenerSink(def.getWorkflowStatusListenerSink());
+        metadata.setInputSchema(def.getInputSchema());
+        metadata.setOutputSchema(def.getOutputSchema());
+        metadata.setEnforceSchema(def.isEnforceSchema());
+        metadata.setMetadata(def.getMetadata());
+        metadata.setCreateTime(def.getCreateTime());
+        metadata.setUpdateTime(def.getUpdateTime());
+        metadata.setTasks(def.getTasks());
+        return metadata;
     }
 }

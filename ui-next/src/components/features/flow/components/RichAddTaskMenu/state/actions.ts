@@ -1,4 +1,4 @@
-import { WorkflowDef } from "types/WorkflowDef";
+import { WorkflowDefMetadata } from "types/WorkflowDef";
 import { assign, DoneInvokeEvent, raise } from "xstate";
 import {
   RichAddTaskMenuMachineContext,
@@ -61,7 +61,7 @@ export const persistTaskDefinitions = assign<
 
 export const persistWorkflowDefinitions = assign<
   RichAddTaskMenuMachineContext,
-  DoneInvokeEvent<WorkflowDef[]>
+  DoneInvokeEvent<WorkflowDefMetadata[]>
 >((_context, event) => {
   return {
     workflowDefinitions: event.data,

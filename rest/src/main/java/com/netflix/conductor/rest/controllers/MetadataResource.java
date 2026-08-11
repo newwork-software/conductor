@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowClassifier;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.common.model.BulkResponse;
 import com.netflix.conductor.core.exception.ConflictException;
@@ -133,6 +134,24 @@ public class MetadataResource {
     @GetMapping("/workflow/latest-versions")
     public List<WorkflowDef> getAllWorkflowsWithLatestVersions() {
         return metadataService.getWorkflowDefsLatestVersions();
+    }
+
+    @Operation(summary = "Returns lightweight metadata for the latest workflow definitions")
+    @GetMapping("/workflow/latest-summaries")
+    public List<WorkflowDefMetadata> getLatestWorkflowMetadata(
+            @RequestParam(value = "classifier", required = false) String classifier) {
+        List<WorkflowDefMetadata> summaries =
+                metadataService.getWorkflowDefMetadataLatestVersions();
+        if (classifier == null || classifier.isBlank()) {
+            return summaries;
+        }
+        String wanted = classifier.trim();
+        return summaries.stream()
+                .filter(
+                        wdm ->
+                                wanted.equalsIgnoreCase(
+                                        WorkflowClassifier.classifierOf(wdm.getMetadata())))
+                .toList();
     }
 
     @DeleteMapping("/workflow/{name}/{version}")
