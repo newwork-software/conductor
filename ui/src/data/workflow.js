@@ -83,34 +83,15 @@ export function useWorkflowDef(
 }
 
 export function useWorkflowDefs() {
-  return useFetch(["workflowDefs"], "/metadata/workflow", {
+  return useFetch(["workflowDefLatestSummaries"], "/metadata/workflow/latest-summaries", {
     staleTime: STALE_TIME_WORKFLOW_DEFS,
   });
 }
 
 export function useLatestWorkflowDefs() {
-  const { data, ...rest } = useWorkflowDefs();
-
-  // Filter latest versions only
-  const workflows = useMemo(() => {
-    if (data) {
-      const unique = new Map();
-      for (let workflowDef of data) {
-        if (!unique.has(workflowDef.name)) {
-          unique.set(workflowDef.name, workflowDef);
-        } else if (unique.get(workflowDef.name).version < workflowDef.version) {
-          unique.set(workflowDef.name, workflowDef);
-        }
-      }
-
-      return Array.from(unique.values());
-    }
-  }, [data]);
-
-  return {
-    data: workflows,
-    ...rest,
-  };
+  return useFetch(["workflowDefLatestSummaries"], "/metadata/workflow/latest-summaries", {
+    staleTime: STALE_TIME_WORKFLOW_DEFS,
+  });
 }
 
 export function useSaveWorkflow(callbacks) {

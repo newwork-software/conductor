@@ -20,9 +20,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -32,6 +35,7 @@ import org.springframework.stereotype.Component;
 
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.core.config.ConductorProperties;
 import com.netflix.conductor.core.exception.ConflictException;
 import com.netflix.conductor.core.exception.NotFoundException;
@@ -316,6 +320,39 @@ public class RedisMetadataDAO extends BaseDynoDAO implements MetadataDAO {
     public List<String> findAll() {
         Set<String> wfNames = jedisProxy.smembers(nsKey(WORKFLOW_DEF_NAMES));
         return new ArrayList<>(wfNames);
+    }
+
+    @Override
+    public List<String> getWorkflowNames() {
+        List<String> names = findAll();
+        names.sort(String::compareTo);
+        return names;
+    }
+
+    @Override
+    public List<WorkflowDefSummary> getWorkflowVersions(String name) {
+        Preconditions.checkNotNull(name, "WorkflowDef name cannot be null");
+        return jedisProxy.hkeys(nsKey(WORKFLOW_DEF, name)).stream()
+                .filter(key -> !key.equals(LATEST))
+                .map(Integer::valueOf)
+                .sorted()
+                .map(
+                        version -> {
+                            WorkflowDefSummary summary = new WorkflowDefSummary();
+                            summary.setName(name);
+                            summary.setVersion(version);
+                            return summary;
+                        })
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        Map<String, TreeSet<WorkflowDefSummary>> summaries = new TreeMap<>();
+        for (String name : getWorkflowNames()) {
+            summaries.put(name, new TreeSet<>(getWorkflowVersions(name)));
+        }
+        return summaries;
     }
 
     @Override

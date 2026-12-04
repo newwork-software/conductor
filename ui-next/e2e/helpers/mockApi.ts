@@ -186,8 +186,17 @@ export async function mockCommonApis(page: Page): Promise<void> {
     route.fulfill({ json: EMPTY_WORKFLOW_SEARCH }),
   );
 
-  // Workflow definitions list
-  await page.route("**/api/metadata/workflow**", (route) =>
+  // Lightweight workflow metadata routes
+  await page.route("**/api/metadata/workflow/latest-summaries", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/metadata/workflow/names-and-versions", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route("**/api/metadata/workflow/names", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/metadata/workflow/*/versions", (route) =>
     route.fulfill({ json: [] }),
   );
 

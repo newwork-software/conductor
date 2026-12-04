@@ -1,22 +1,22 @@
 import _nth from "lodash/nth";
 import { useMemo } from "react";
+import { fetchWithContext, useFetchContext } from "plugins/fetch";
 import { getTemplateFromInputParams } from "../../runWorkflow/runWorkflowUtils";
-import { IObject } from "types/common";
 
 export interface UseWorkflowConfigReturn {
   workflowNames: string[];
   workflowVersions: string[];
   workflowInputTemplate: string;
-  setWorkflowType: (workflowType: string) => {
+  setWorkflowType: (workflowType: string) => Promise<{
     workflowVersions: string[];
     workflowInputTemplate: string;
-  };
+  }>;
   setWorkflowVersion: (
     workflowVersion: string | null,
     workflowType: string | null,
-  ) => {
+  ) => Promise<{
     workflowInputTemplate: string;
-  };
+  }>;
 }
 
 export function useWorkflowConfig(
@@ -26,6 +26,7 @@ export function useWorkflowConfig(
   currentWorkflowInputTemplate: string,
   agentNames: string[] = [],
 ): UseWorkflowConfigReturn {
+  const fetchContext = useFetchContext();
   const workflowNames = useMemo<string[]>(
     () => [
       ...new Set([
@@ -50,9 +51,9 @@ export function useWorkflowConfig(
   }, [currentWorkflowType, workflowDefByVersions, currentWorkflowVersions]);
 
   const setWorkflowType = useMemo(
-    () => (workflowType: string) => {
+    () => async (workflowType: string) => {
       let workflowVersionsVal: string[] = [];
-      let def: IObject = {};
+      let inputParameters: string[] = [];
 
       if (workflowType !== null) {
         workflowVersionsVal =
@@ -65,19 +66,20 @@ export function useWorkflowConfig(
           workflowVersionsVal.length - 1,
         );
         if (latestVersion !== null) {
-          def = workflowDefByVersions
-            .get("values")
-            ?.get(workflowType ? workflowType : currentWorkflowType)
-            ?.get(latestVersion);
+          const def = await fetchWithContext(
+            `/metadata/workflow/${encodeURIComponent(
+              workflowType ? workflowType : currentWorkflowType || "",
+            )}?version=${latestVersion}`,
+            fetchContext,
+          );
+          inputParameters = def?.inputParameters || [];
         }
       }
 
       return {
         workflowVersions: [...workflowVersionsVal],
-        workflowInputTemplate: getTemplateFromInputParams(
-          def?.["inputParameters"],
-        )
-          ? getTemplateFromInputParams(def?.["inputParameters"])
+        workflowInputTemplate: getTemplateFromInputParams(inputParameters)
+          ? getTemplateFromInputParams(inputParameters)
           : agentNames.includes(workflowType)
             ? '{\n  "prompt": ""\n}'
             : currentWorkflowInputTemplate,
@@ -88,12 +90,13 @@ export function useWorkflowConfig(
       currentWorkflowType,
       currentWorkflowInputTemplate,
       agentNames,
+      fetchContext,
     ],
   );
 
   const setWorkflowVersion = useMemo(
-    () => (workflowVersion: string | null, workflowType: string | null) => {
-      let def: IObject = {};
+    () => async (workflowVersion: string | null, workflowType: string | null) => {
+      let inputParameters: string[] = [];
 
       if (workflowVersion !== null) {
         const latestVersion = _nth(
@@ -104,17 +107,20 @@ export function useWorkflowConfig(
           workflowVersion === "Latest version"
             ? latestVersion
             : workflowVersion;
-        def = workflowDefByVersions
-          .get("values")
-          ?.get(workflowType ? workflowType : currentWorkflowType)
-          ?.get(requiredWorkflowVersion);
+        if (requiredWorkflowVersion) {
+          const def = await fetchWithContext(
+            `/metadata/workflow/${encodeURIComponent(
+              workflowType ? workflowType : currentWorkflowType || "",
+            )}?version=${requiredWorkflowVersion}`,
+            fetchContext,
+          );
+          inputParameters = def?.inputParameters || [];
+        }
       }
 
       return {
-        workflowInputTemplate: getTemplateFromInputParams(
-          def?.["inputParameters"],
-        )
-          ? getTemplateFromInputParams(def?.["inputParameters"])
+        workflowInputTemplate: getTemplateFromInputParams(inputParameters)
+          ? getTemplateFromInputParams(inputParameters)
           : currentWorkflowInputTemplate,
       };
     },
@@ -123,6 +129,7 @@ export function useWorkflowConfig(
       currentWorkflowType,
       currentWorkflowVersions,
       currentWorkflowInputTemplate,
+      fetchContext,
     ],
   );
 

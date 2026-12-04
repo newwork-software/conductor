@@ -28,6 +28,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import com.netflix.conductor.common.metadata.events.EventHandler;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.common.metadata.workflow.WorkflowTask;
 import com.netflix.conductor.common.model.BulkResponse;
@@ -45,6 +46,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -83,6 +85,13 @@ public class MetadataServiceTest {
                     .thenReturn(Arrays.asList("alpha_workflow", "beta_workflow"));
             when(metadataDAO.getWorkflowVersions("test_workflow_def"))
                     .thenReturn(mockWorkflowVersions());
+            Map<String, Iterable<WorkflowDefSummary>> namesAndVersions = new HashMap<>();
+            namesAndVersions.put("test_workflow_def", mockWorkflowVersions());
+            doReturn(namesAndVersions).when(metadataDAO).getWorkflowNamesAndVersions();
+            WorkflowDefMetadata metadata = new WorkflowDefMetadata();
+            metadata.setName("test_workflow_def");
+            metadata.setVersion(5);
+            when(metadataDAO.getWorkflowDefMetadataLatestVersions()).thenReturn(List.of(metadata));
 
             Answer<TaskDef> upsertTaskDef =
                     (invocation) -> {
@@ -122,6 +131,7 @@ public class MetadataServiceTest {
                 summary.setName("test_workflow_def");
                 summary.setVersion(i);
                 summary.setCreateTime(new Date().getTime());
+                summary.setUpdateTime(new Date().getTime());
                 retval.add(summary);
             }
             return retval;
@@ -560,6 +570,16 @@ public class MetadataServiceTest {
     }
 
     @Test
+    public void testWorkflowDefMetadataLatestVersions() {
+        List<WorkflowDefMetadata> metadata = metadataService.getWorkflowDefMetadataLatestVersions();
+        assertNotNull(metadata);
+        assertEquals(1, metadata.size());
+        assertEquals("test_workflow_def", metadata.get(0).getName());
+        assertEquals(5, metadata.get(0).getVersion());
+        verify(metadataDAO, times(1)).getWorkflowDefMetadataLatestVersions();
+    }
+
+    @Test
     public void testWorkflowNamesAndVersions() {
         Map<String, ? extends Iterable<WorkflowDefSummary>> namesAndVersions =
                 metadataService.getWorkflowNamesAndVersions();
@@ -574,6 +594,7 @@ public class MetadataServiceTest {
             assertNotNull(ver.getUpdateTime());
             assertEquals("test_workflow_def", ver.getName());
         }
+        verify(metadataDAO, times(1)).getWorkflowNamesAndVersions();
     }
 
     @Test

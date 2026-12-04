@@ -1,6 +1,11 @@
 import { ReactElement } from "react";
 import { NodeData, PortData } from "reaflow";
-import { AuthHeaders, FormTaskType, IntegrationDef, WorkflowDef } from "types";
+import {
+  AuthHeaders,
+  FormTaskType,
+  IntegrationDef,
+  WorkflowDefMetadata,
+} from "types";
 
 export type TaskDefinition = {
   name: string;
@@ -58,7 +63,7 @@ export type IntegrationDrillDownMenuProp = {
 
 export interface RichAddTaskMenuMachineContext {
   taskDefinitions: TaskDefinition[];
-  workflowDefinitions: WorkflowDef[];
+  workflowDefinitions: WorkflowDefMetadata[];
   workerMenuItems: BaseTaskMenuItem[];
   workflowMenuItems: BaseTaskMenuItem[];
   operationContext?: OperationContextData;

@@ -17,7 +17,7 @@ import { useContext, useMemo } from "react";
 import { DefaultValues, SubmitHandler, useForm } from "react-hook-form";
 import { useQueryClient } from "react-query";
 import { HTTPMethods } from "types/TaskType";
-import { WorkflowDef } from "types/WorkflowDef";
+import { WorkflowDef, WorkflowDefMetadata } from "types/WorkflowDef";
 import { WORKFLOW_METADATA_BASE_URL } from "utils/constants/api";
 import { WORKFLOW_NAME_ERROR_MESSAGE } from "utils/constants/common";
 import { WORKFLOW_NAME_REGEX } from "utils/constants/regex";
@@ -28,7 +28,6 @@ import {
   useSharedQueryContext,
 } from "utils/query";
 import { getSequentiallySuffix } from "utils/strings";
-import { getUniqueWorkflowsWithVersions } from "utils/workflow";
 import * as yup from "yup";
 
 interface DialogData {
@@ -37,8 +36,8 @@ interface DialogData {
 }
 
 export interface CloneWorkflowDialogProps {
-  selectedWorkflow: WorkflowDef;
-  workflowList: WorkflowDef[];
+  selectedWorkflow: WorkflowDefMetadata;
+  workflowList: WorkflowDefMetadata[];
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -67,7 +66,18 @@ const CloneWorkflowDialog = ({
   });
 
   const workflowsWithVersions = useMemo<Map<string, number[]>>(
-    () => getUniqueWorkflowsWithVersions(workflowList),
+    () => {
+      const result = new Map<string, number[]>();
+      for (const workflow of workflowList) {
+        const versions = result.get(workflow.name) || [];
+        versions.push(workflow.version);
+        result.set(
+          workflow.name,
+          versions.sort((a, b) => a - b),
+        );
+      }
+      return result;
+    },
     [workflowList],
   );
 
@@ -119,7 +129,7 @@ const CloneWorkflowDialog = ({
     const { name: newName, version } = workflowData;
 
     // Checking existing cloned workflow
-    const existingWorkflow: WorkflowDef | undefined = workflowList?.find(
+    const existingWorkflow: WorkflowDefMetadata | undefined = workflowList?.find(
       (workflow) => workflow.name === newName,
     );
 

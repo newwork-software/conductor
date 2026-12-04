@@ -141,12 +141,10 @@ export const refetchCurrentWorkflowVersionsService = async ({
     return {};
   }
 
-  const url = `/metadata/workflow?includeShared=false&name=${encodeURIComponent(
-    workflowName,
-  )}`;
+  const url = `/metadata/workflow/${encodeURIComponent(workflowName)}/versions`;
 
   try {
-    const result: WorkflowDef[] = await queryClient.fetchQuery(
+    const result: Array<{ version: number }> = await queryClient.fetchQuery(
       [fetchContext.stack, url],
       () => fetchWithContext(url, fetchContext, { headers }),
     );

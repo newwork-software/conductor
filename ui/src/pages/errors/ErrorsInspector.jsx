@@ -8,7 +8,7 @@ import React, {
 
 import _ from "lodash";
 import { useWorkflowSearch } from "../../data/workflow";
-import { useWorkflowDefs } from "../../data/workflow";
+import { useWorkflowNames } from "../../data/workflow";
 import ResultsTable from "../executions/ResultsTable";
 import SummaryCard from "./components/SummaryCard";
 import WorkflowTypeChart from "./components/WorkflowTypeChart";
@@ -55,10 +55,8 @@ const ErrorsInspector = () => {
   // Reference to store the interval ID for cleanup
   const refreshIntervalRef = useRef(null);
 
-  const { defs: workflowDefs, error: workflowDefsError } = useWorkflowDefs();
-
-  // Fallback for workflow definitions if the hook isn't working
-  const [fallbackDefs, setFallbackDefs] = useState([]);
+  const workflowNames = useWorkflowNames();
+  const workflowDefsError = null;
 
   // Define calculateMetrics function before it's used in useEffect
   const calculateMetrics = useCallback((workflows) => {
@@ -165,58 +163,11 @@ const ErrorsInspector = () => {
     return metrics;
   }, []);
 
-  useEffect(() => {
-    // If workflowDefs is not an array or is empty, try to fetch directly
-    if (!Array.isArray(workflowDefs) || workflowDefs.length === 0) {
-      console.log("Fetching workflow definitions directly as fallback");
-
-      fetch("/api/metadata/workflow")
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`HTTP error! Status: ${response.status}`);
-          }
-          return response.json();
-        })
-        .then((data) => {
-          console.log("Fallback workflow definitions:", data);
-          if (Array.isArray(data)) {
-            setFallbackDefs(data);
-          }
-        })
-        .catch((error) => {
-          console.error("Error fetching fallback workflow definitions:", error);
-        });
-    }
-  }, [workflowDefs]);
-
-  // Use fallback definitions if the hook didn't provide valid data
-  const effectiveWorkflowDefs =
-    Array.isArray(workflowDefs) && workflowDefs.length > 0
-      ? workflowDefs
-      : fallbackDefs;
-
-  // Debug workflow definitions
-  useEffect(() => {
-    console.log("Workflow definitions:", workflowDefs);
-  }, [workflowDefs]);
-
   // Create a unique list of workflow definition names from effectiveWorkflowDefs
   const uniqueWorkflowDefs = useMemo(() => {
-    if (!Array.isArray(effectiveWorkflowDefs)) return [];
-
-    // Use a Set to get unique workflow names
-    const uniqueNames = new Set();
-    const uniqueDefs = [];
-
-    effectiveWorkflowDefs.forEach((def) => {
-      if (!uniqueNames.has(def.name)) {
-        uniqueNames.add(def.name);
-        uniqueDefs.push(def);
-      }
-    });
-
-    return uniqueDefs;
-  }, [effectiveWorkflowDefs]);
+    if (!Array.isArray(workflowNames)) return [];
+    return workflowNames.map((name) => ({ name }));
+  }, [workflowNames]);
 
   // Initialize selectedWorkflowDefs with all unique workflow definitions when they load
   useEffect(() => {

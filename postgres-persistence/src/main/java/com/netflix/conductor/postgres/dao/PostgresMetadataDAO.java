@@ -26,6 +26,7 @@ import org.springframework.retry.support.RetryTemplate;
 import com.netflix.conductor.common.metadata.events.EventHandler;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.core.exception.ConflictException;
 import com.netflix.conductor.core.exception.NotFoundException;
@@ -229,6 +230,13 @@ public class PostgresMetadataDAO extends PostgresBaseDAO implements MetadataDAO,
                 q -> q.executeAndFetch(WorkflowDef.class));
     }
 
+    @Override
+    public List<WorkflowDefMetadata> getWorkflowDefMetadataLatestVersions() {
+        final String QUERY =
+                "SELECT json_data FROM meta_workflow_def wd WHERE wd.version = (SELECT MAX(version) FROM meta_workflow_def wd2 WHERE wd2.name = wd.name)";
+        return queryWithTransaction(QUERY, q -> q.executeAndFetch(WorkflowDefMetadata.class));
+    }
+
     public List<WorkflowDef> getAllLatest() {
         final String GET_ALL_LATEST_WORKFLOW_DEF_QUERY =
                 "SELECT json_data FROM meta_workflow_def WHERE version = " + "latest_version";
@@ -273,6 +281,41 @@ public class PostgresMetadataDAO extends PostgresBaseDAO implements MetadataDAO,
                                             }
                                             return summaries;
                                         }));
+    }
+
+    @Override
+    public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        final String QUERY =
+                "SELECT name, version, created_on, modified_on FROM meta_workflow_def ORDER BY name, version";
+
+        return queryWithTransaction(
+                QUERY,
+                q ->
+                        q.executeAndFetch(
+                                rs -> {
+                                    Map<String, TreeSet<WorkflowDefSummary>> summaries =
+                                            new TreeMap<>();
+                                    while (rs.next()) {
+                                        String name = rs.getString("name");
+                                        WorkflowDefSummary summary = new WorkflowDefSummary();
+                                        summary.setName(name);
+                                        summary.setVersion(rs.getInt("version"));
+                                        java.sql.Timestamp createdOn =
+                                                rs.getTimestamp("created_on");
+                                        if (createdOn != null) {
+                                            summary.setCreateTime(createdOn.getTime());
+                                        }
+                                        java.sql.Timestamp modifiedOn =
+                                                rs.getTimestamp("modified_on");
+                                        if (modifiedOn != null) {
+                                            summary.setUpdateTime(modifiedOn.getTime());
+                                        }
+                                        summaries
+                                                .computeIfAbsent(name, ignored -> new TreeSet<>())
+                                                .add(summary);
+                                    }
+                                    return summaries;
+                                }));
     }
 
     @Override

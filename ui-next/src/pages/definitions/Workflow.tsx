@@ -31,7 +31,7 @@ import { useAuth } from "components/features/auth";
 import { colors } from "theme/tokens/variables";
 import { PopoverMessage } from "types/Messages";
 import { TagDto } from "types/Tag";
-import { WorkflowDef } from "types/WorkflowDef";
+import { WorkflowDefMetadata } from "types/WorkflowDef";
 import {
   RUN_WORKFLOW_URL,
   WORKFLOW_DEFINITION_URL,
@@ -42,7 +42,6 @@ import { usePushHistory } from "utils/hooks/usePushHistory";
 import { logger } from "utils/logger";
 import { useActionWithPath, useWorkflowDefs } from "utils/query";
 import { createSearchableTags, tryToJson } from "utils/utils";
-import { getUniqueWorkflows } from "utils/workflow";
 import CloneWorkflowDialog from "./dialog/CloneWorkflowDialog";
 
 const INTRO_CONTENT = `A **workflow definition** is a blueprint that defines the sequence of tasks, their dependencies, and how data flows between them.
@@ -64,14 +63,14 @@ export default function WorkflowDefinitions() {
 
   const isPlayground = featureFlags.isEnabled(FEATURES.PLAYGROUND);
   const tagsEnabled = featureFlags.isEnabled(FEATURES.TAG_VISIBILITY);
-  const { data, isFetching, refetch }: UseQueryResult<WorkflowDef[]> =
+  const { data, isFetching, refetch }: UseQueryResult<WorkflowDefMetadata[]> =
     useWorkflowDefs({}, "workflow");
   const [showAddTagDialog, setShowAddTagDialog] = useState(false);
   const [addTagDialogData, setAddTagDialogData] =
     useState<TagDialogProps | null>(null);
 
   const [selectedWorkflowWithAction, setSelectedWorkflowWithAction] = useState<{
-    selectedWorkflow: WorkflowDef | null;
+    selectedWorkflow: WorkflowDefMetadata | null;
     action: string;
   }>({
     selectedWorkflow: null,
@@ -150,7 +149,7 @@ export default function WorkflowDefinitions() {
               label: "Tags",
               searchable: true,
               searchableFunc: (tags: TagDto[]) => createSearchableTags(tags),
-              renderer: (tags: TagDto[], row: WorkflowDef) => (
+              renderer: (tags: TagDto[], row: WorkflowDefMetadata) => (
                 <TagList tags={tags} name={row?.name} />
               ),
               grow: 2,
@@ -262,7 +261,7 @@ export default function WorkflowDefinitions() {
         grow: 0.5,
         minWidth: "180px",
         tooltip: "Actions you can perform on the workflow",
-        renderer: (name: string, workflowRowData: WorkflowDef) => {
+        renderer: (name: string, workflowRowData: WorkflowDefMetadata) => {
           return (
             <Box style={{ display: "flex", justifyContent: "space-evenly" }}>
               <Tooltip title={"Run workflow"}>
@@ -375,9 +374,8 @@ export default function WorkflowDefinitions() {
   );
 
   const workflows = useMemo(() => {
-    // Extract latest versions only
     if (data) {
-      return getUniqueWorkflows(data);
+      return data;
     }
   }, [data]);
 

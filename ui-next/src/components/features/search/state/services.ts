@@ -52,7 +52,7 @@ export const fetchForWorkflowDef = async ({
     return workflowDefinitions;
   }
 
-  const path = `/metadata/workflow?short=true&access=${ACCESS}`;
+  const path = `/metadata/workflow/latest-summaries`;
   try {
     const response = await queryClient.fetchQuery(
       [fetchContext.stack, path],

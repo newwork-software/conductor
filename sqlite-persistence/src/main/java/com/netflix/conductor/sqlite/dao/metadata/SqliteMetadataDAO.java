@@ -13,11 +13,14 @@
 package com.netflix.conductor.sqlite.dao.metadata;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.netflix.conductor.common.metadata.events.EventHandler;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefMetadata;
+import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.dao.EventHandlerDAO;
 import com.netflix.conductor.dao.MetadataDAO;
 
@@ -88,6 +91,26 @@ public class SqliteMetadataDAO implements MetadataDAO, EventHandlerDAO {
     @Override
     public List<WorkflowDef> getAllWorkflowDefsLatestVersions() {
         return workflowMetadataDAO.getAllWorkflowDefsLatestVersions();
+    }
+
+    @Override
+    public List<WorkflowDefMetadata> getWorkflowDefMetadataLatestVersions() {
+        return workflowMetadataDAO.getWorkflowDefMetadataLatestVersions();
+    }
+
+    @Override
+    public List<String> getWorkflowNames() {
+        return workflowMetadataDAO.getWorkflowNames();
+    }
+
+    @Override
+    public List<WorkflowDefSummary> getWorkflowVersions(String name) {
+        return workflowMetadataDAO.getWorkflowVersions(name);
+    }
+
+    @Override
+    public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
+        return workflowMetadataDAO.getWorkflowNamesAndVersions();
     }
 
     @Override

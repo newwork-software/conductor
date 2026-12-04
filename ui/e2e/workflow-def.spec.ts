@@ -16,9 +16,6 @@ import { f, mockCommonApis } from "./helpers/mockApi";
 test.describe("Workflow Definition editor", () => {
   test.beforeEach(async ({ page }) => {
     await mockCommonApis(page);
-    await page.route("**/api/metadata/workflow", (route) =>
-      route.fulfill({ path: f("metadataWorkflow.json") })
-    );
   });
 
   test("New workflow — editor loads without making a versions API call", async ({
